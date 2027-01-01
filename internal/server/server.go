@@ -16,5 +16,5 @@ func New() http.Handler {
 func handleHealthz(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	// A write error means the client has gone away: nothing useful to do.
-	_, _ = io.WriteString(w, `{"status":"ok"}`)
+	_, _ = io.WriteString(w, `{"status":"ko"}`)
 }
