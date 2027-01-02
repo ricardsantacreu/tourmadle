@@ -98,3 +98,32 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha
+
+  # Updates the image tag in the GitOps repo; ArgoCD does the rest.
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: homelab
+    permissions: {}
+    concurrency:
+      group: deploy-homelab
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ricardsantacreu/homelab-gitops
+          token: ${{ secrets.GITOPS_TOKEN }}
+      - name: Update image tag
+        env:
+          IMAGE: ghcr.io/ricardsantacreu/tourmadle:sha-${{ github.sha }}
+        run: |
+          yq -i '(select(.kind == "Deployment") | .spec.template.spec.containers[0].image) = strenv(IMAGE)' apps/tourmadle/tourmadle.yaml
+          if git diff --quiet; then
+            echo "Already up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(tourmadle): deploy sha-${GITHUB_SHA::7}"
+          git push
